@@ -1,71 +1,167 @@
-MyFramework
-===========
+# MyFramework
 
-FRAMEWORK de PHP desarrollado por @dev_otaku
+Micro-framework MVC en PHP, sin dependencias externas. Desarrollado por [@dev_otaku](https://github.com/AmadoRamos) en 2014.
 
+> **Estado:** proyecto de aprendizaje, congelado en 2014. Requiere **PHP 5.x** (usa `mysql_*`, `ereg()` y `create_function()`, eliminados en PHP 7/8). No apto para producción.
 
-ROUTES:     
-las rutas URL se crean en el archivo data/routes.php en el cual se escribiran llamando a la funcion new_route de la clase Route, enviando como primer parametro la ruta URL y de segundo parametro la clase del controllador y la funcion que va a usar dicha URL separados por un arroba.
-			
-			
-			Route::new("/", "IndexController@index");
-        
-para las rutas que reciban datos via get, usaran los corchetes( {} ) para determinar el nombre con el cual vamos a trabajar y el que se va a recibir de parametro en la funcion.
-			
-			
-			Route::new("/hola/{saludo}", "HolaController@hola");
+## Instalación
 
-CONTROLLERS:    
-los Controllers se crearan en la carpeta mvc/controllers, el nombre del archivo y la clase deben sesr los mismos. las funciones deben ser publicas y aquellas que reciban parametros se definira en la funcion una unica variable que sera un arreglo asosiativo donde las llaves de este arreglo seran los escritos en la ruta entre corchetes.
-			
-			
-			array([saludo] => "mundo")
-			
-			
-las funciones retornaran la funcion output de la clase View, dicha funcion recibira 2 parametros, el primero sera un string con el nombre del archivo php que contiene la plantilla partiendo desde la carpeta mvc/view/, si dicho arcivo se encuentra dentro de una carpeta se separara el nombre del archivo y la carpeta por un punto.
-			
-			
-			"folder.folder.file"
-			
-para el archivo
-			
-			mvc/view/folder/folder/file.php
-			
-			
-el segundo parametro que recibe la funcion es opcional y son los datos que seran usados en la plantilla, sera un arreglo asociativo con los siguientes datos: 
-	- [name]  : sera el nombre de la variable que se usara dentro de la plantilla.
-	- [value] : seran los valores usados.
-	
-			
-			array( "name" => 'data', "value" => $argv['mensaje'] )
+1. Clona el repo en la raíz de tu servidor web (Apache/PHP 5).
+2. Configura la base de datos en `mvc/conf/database.php`:
 
-View:
+```php
+$database = array(
+    "host"          => "localhost",
+    "username"      => "root",
+    "password"      => "",
+    "database_name" => "mvc_database"
+);
+```
 
-las vistas se crearan en la carpeta mvc/views, las plantillas se crearan con extencion .php. se podra usar la varialbe declarada en el controlador.
-			
-			
-			{{ data }}
-			mundo
-			
+3. Abre `http://localhost/MyFramework/index.php/` en el navegador.
 
-la vista se podra extender una vez usando la funcion extend, se llamara el archivos comenzando desde mvc/views.
-			
-			
-			{% extends folder.folder.file %}
-		
-			
+## Estructura
 
-se crearan bloques de datos para incluirlos desde la plantilla hija a la plantilla padre, se definira el bloque en la plantilla padre con la funcion yield, ademas del nombre del bloque.
-			
-			
-			{% yield content %}
-			
-			
-en la plantilla hija se usara la funcion block para definir cual contenido se va a usar.
-			
-			
-			{% block content %}
-				Lorem ipsum dolor sit amet, consectetur adipisicing elit. Corrupti sequi, quos, aperiam illo
-				voluptatum consequatur nam maiores optio repudiandae harum consequuntur. Tempore molestias,
-				deleniti. At fugit, quasi. Ducimus, autem, minus.
-			{% endblock content %}
+```
+index.php                 # punto de entrada
+mvc/
+  conf/database.php       # credenciales de BD
+  conf/route.php          # definición de rutas
+  controller/             # controladores (una clase por archivo, mismo nombre)
+  models/                 # modelos (extienden Model)
+  views/                  # plantillas .php
+system/vendor/my_framework/
+  Classes/                # Route, View, Template, DB, Model, HTML
+  server.php              # despacha la petición
+```
+
+## Rutas
+
+Se definen en `mvc/conf/route.php` con `Route::new_route(url, "Controlador@metodo")`:
+
+```php
+Route::new_route("/", "HolaController@index");
+Route::new_route("/hola/{mensaje}", "HolaController@hola");
+Route::new_route("/hola/{mensaje}/{mensaje2}", "HolaController@hola2");
+```
+
+Los segmentos entre llaves `{}` son parámetros. Si ninguna ruta coincide se llama a `ErrorsController::_404()`.
+
+## Controladores
+
+Van en `mvc/controller/`. El archivo y la clase deben llamarse igual. Los métodos deben ser públicos.
+
+Si la ruta tiene parámetros, el método recibe **un único array asociativo** cuyas claves son los nombres definidos en la ruta:
+
+```php
+class HolaController
+{
+    public function index()
+    {
+        $v = array("titulo" => "hola mundo", "mensaje" => "...");
+        return View::output("index", array("name" => "data", "value" => $v));
+    }
+
+    // /hola/{mensaje}  →  $argv["mensaje"]
+    public function hola($argv)
+    {
+        return View::output("hola.index", array("name" => "data", "value" => $argv["mensaje"]));
+    }
+}
+```
+
+## Vistas
+
+`View::output($vista, $datos)` renderiza un archivo de `mvc/views/`. Se usa notación con puntos para las carpetas:
+
+```
+"hola.index"   →   mvc/views/hola/index.php
+```
+
+El segundo parámetro es opcional: `array("name" => nombre_de_variable, "value" => valor)`. Ese nombre será la variable disponible en la plantilla.
+
+### Plantillas
+
+**Variables** — `{{ var }}`. Si el valor es un array se accede con puntos. La salida se escapa con `htmlspecialchars`:
+
+```html
+<h1>{{ data.titulo }}</h1>
+<p>{{ data.mensaje }}</p>
+```
+
+**Herencia** — una plantilla puede extender otra (una sola vez). El padre define bloques con `yield`, el hijo los rellena con `block`:
+
+```html
+<!-- mvc/views/layout/base.php -->
+<html>
+<body>
+    {% yield content %}
+    {% yield footer %}
+</body>
+</html>
+```
+
+```html
+<!-- mvc/views/index.php -->
+{% extends layout.base %}
+
+{% block content %}
+    <h1>{{ data.titulo }}</h1>
+{% endblock content %}
+
+{% block footer %}
+    <p>pie de página</p>
+{% endblock footer %}
+```
+
+Si el hijo no define un bloque que el padre hace `yield`, se muestra un error.
+
+## Modelos
+
+Van en `mvc/models/` y extienden `Model`. Solo hay que indicar la tabla:
+
+```php
+class User extends Model
+{
+    protected $table = "user";
+}
+```
+
+API disponible:
+
+```php
+$u = new User;
+
+$u->all();                                       // SELECT * FROM user
+$u->find(3);                                     // SELECT * FROM user WHERE id = 3
+$u->findWhere("id", ">", 0)
+  ->orderBy("id", "DESC")
+  ->get();                                       // SELECT ... WHERE id > '0' ORDER BY id DESC
+
+$u->username = "ander";
+$u->password = "secreto";
+$u->save();                                      // INSERT INTO user (username,password) VALUES (...)
+$u->id;                                          // id insertado
+```
+
+## Helpers
+
+**`Route::action("Controlador@metodo", $argumentos)`** — genera la URL de una ruta a partir de su controlador:
+
+```php
+Route::action("HolaController@hola", array("mensaje" => "mundo"));
+// → http://localhost:80/MyFramework/index.php/hola/mundo
+```
+
+**`HTML::a($url, $titulo, $atributos, $argumentos)`** — genera un `<a>`. Si `$url` tiene la forma `Controlador@metodo` se resuelve con `Route::action`:
+
+```php
+HTML::a("HolaController@hola", "Saludar", array("class" => "btn"), array("mensaje" => "mundo"));
+// → <a href='http://.../index.php/hola/mundo' class = 'btn'>Saludar</a>
+```
+
+## Limitaciones conocidas
+
+- Extensión `mysql_*` (sin prepared statements; las consultas se construyen con `sprintf`).
+- `ereg()` en el enrutador y `create_function()` en el motor de plantillas — ambos eliminados en PHP moderno.
+- Solo un nivel de herencia de plantillas.

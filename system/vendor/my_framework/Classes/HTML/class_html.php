@@ -21,7 +21,7 @@ class HTML
 		}
 		foreach ($attributes as $attr => $value) 
 		{
-			$attrs = sprintf(" %s = '%s' ", $attr , $value);
+			$attrs .= sprintf(" %s = '%s' ", $attr , $value);
 		}
 		if( is_null($title ) or $title == False )
 		{
