@@ -1,6 +1,6 @@
 # MyFramework
 
-Micro-framework MVC en PHP, sin dependencias externas. Desarrollado por [@dev_otaku](https://github.com/AmadoRamos) en 2014.
+Micro-framework MVC en PHP, sin dependencias externas.
 
 > **Estado:** proyecto de aprendizaje, congelado en 2014. Requiere **PHP 5.x** (usa `mysql_*`, `ereg()` y `create_function()`, eliminados en PHP 7/8). No apto para producción.
 
